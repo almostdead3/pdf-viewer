@@ -1,0 +1,278 @@
+const $ = (id) => document.getElementById(id);
+const container = $("container");
+const toolbar = $("toolbar");
+const message = $("message");
+
+const MAX_SCALE = 10;
+let viewer = null;
+let eventBus = null;
+let fitScale = 1;
+let touched = false;          // the page pill appears only once the user scrolls
+const SIDE_MARGIN = 16;
+
+// Fit the page to the screen width, leaving a black margin on both sides.
+function fitWidth() {
+  const page = viewer.getPageView(viewer.currentPageNumber - 1);
+  const width = page.viewport.width / page.scale;   // width at scale 1
+  fitScale = (container.clientWidth - 2 * SIDE_MARGIN) / width;
+  viewer.currentScale = fitScale;
+}
+for (const type of ["touchstart", "pointerdown", "wheel"]) {
+  addEventListener(type, () => { touched = true; }, { capture: true, passive: true });
+}
+
+const action = (name) => { location.href = "/action/" + name; };
+
+function showMessage(text) {
+  message.textContent = text;
+  message.hidden = !text;
+}
+
+/* ---------- dialog (password / about) ---------- */
+let dialogDone = null;
+function dialog(text, { password = false, cancel = false } = {}) {
+  $("dialogText").textContent = text;
+  $("password").hidden = !password;
+  $("password").value = "";
+  $("cancel").hidden = !cancel;
+  $("dialog").hidden = false;
+  if (password) $("password").focus();
+  return new Promise((resolve) => { dialogDone = resolve; });
+}
+function closeDialog(ok) {
+  $("dialog").hidden = true;
+  const done = dialogDone;
+  dialogDone = null;
+  done?.(ok ? $("password").value : null);
+}
+$("dialogBox").addEventListener("submit", (e) => { e.preventDefault(); closeDialog(true); });
+$("cancel").addEventListener("click", () => closeDialog(false));
+
+/* ---------- toolbar and menu ---------- */
+$("back").addEventListener("click", () => action("close"));
+$("more").addEventListener("click", () => { $("menu").hidden = false; });
+document.addEventListener("pointerdown", (e) => {
+  if (!$("menu").hidden && !$("menu").contains(e.target)) $("menu").hidden = true;
+}, true);
+for (const id of ["send", "open", "print"]) {
+  $(id).addEventListener("click", () => { $("menu").hidden = true; action(id); });
+}
+$("about").addEventListener("click", () => {
+  $("menu").hidden = true;
+  dialog("PDF Viewer\n\nWorks fully offline and asks for no permissions.\n\n" +
+    "PDF rendering by Mozilla PDF.js (Apache License 2.0).");
+});
+
+/* ---------- search ---------- */
+function find(again = false, previous = false) {
+  if (!eventBus) return;
+  eventBus.dispatch("find", {
+    source: window, type: again ? "again" : "", query: $("query").value,
+    highlightAll: true, caseSensitive: false, entireWord: false,
+    matchDiacritics: false, findPrevious: previous,
+  });
+}
+function openSearch() {
+  if (!viewer?.pdfDocument) return;
+  $("mainbar").hidden = true;
+  $("findbar").hidden = false;
+  document.body.classList.add("finding");   // keeps matches out from under the bar
+  toolbar.classList.remove("hide");
+  $("query").focus();
+}
+function closeSearch() {
+  $("findbar").hidden = true;
+  document.body.classList.remove("finding");
+  $("mainbar").hidden = false;
+  $("query").value = "";
+  $("count").textContent = "";
+  $("query").blur();
+  eventBus?.dispatch("findbarclose", { source: window });
+}
+$("search").addEventListener("click", openSearch);
+$("findClose").addEventListener("click", closeSearch);
+$("query").addEventListener("input", () => find());
+$("query").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); find(true); $("query").blur(); }
+});
+$("next").addEventListener("click", () => find(true));
+$("prev").addEventListener("click", () => find(true, true));
+
+window.handleBack = () => {
+  if (!$("dialog").hidden) { closeDialog(false); return true; }
+  if (!$("menu").hidden) { $("menu").hidden = true; return true; }
+  if (!$("findbar").hidden) { closeSearch(); return true; }
+  return false;
+};
+
+/* ---------- page pill, fast scroll, auto-hiding toolbar ---------- */
+let lastTop = 0;
+let fadeTimer = 0;
+let dragging = false;
+const track = () => {
+  const top = 64;
+  return { top, length: Math.max(1, innerHeight - top - 72) };
+};
+function updateScroller() {
+  if (!viewer?.pdfDocument) return;
+  const range = container.scrollHeight - container.clientHeight;
+  $("pill").textContent = `${viewer.currentPageNumber}/${viewer.pagesCount}`;
+  const { top, length } = track();
+  const ratio = range > 0 ? container.scrollTop / range : 0;
+  $("scroller").style.top = `${top + length * ratio}px`;
+}
+function flashScroller() {
+  $("scroller").hidden = false;
+  $("scroller").classList.remove("faded");
+  clearTimeout(fadeTimer);
+  if (!dragging) fadeTimer = setTimeout(() => $("scroller").classList.add("faded"), 1500);
+}
+container.addEventListener("scroll", () => {
+  const top = container.scrollTop;
+  if ($("findbar").hidden && Math.abs(top - lastTop) > 6) {
+    toolbar.classList.toggle("hide", top > lastTop && top > 56);
+  }
+  lastTop = top;
+  updateScroller();
+  if (touched) flashScroller();
+}, { passive: true });
+// A short tap shows or hides the bar. A long press is left alone for selecting text.
+let pressedAt = 0;
+container.addEventListener("pointerdown", () => { pressedAt = Date.now(); }, { passive: true });
+container.addEventListener("click", () => {
+  const tap = Date.now() - pressedAt < 300;
+  if (tap && $("findbar").hidden && getSelection().isCollapsed) toolbar.classList.toggle("hide");
+});
+$("handle").addEventListener("pointerdown", (e) => {
+  dragging = true;
+  $("handle").setPointerCapture(e.pointerId);
+  flashScroller();
+});
+$("handle").addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const { top, length } = track();
+  const ratio = Math.min(1, Math.max(0, (e.clientY - top - 24) / length));
+  container.scrollTop = ratio * (container.scrollHeight - container.clientHeight);
+});
+for (const type of ["pointerup", "pointercancel"]) {
+  $("handle").addEventListener(type, () => { dragging = false; flashScroller(); });
+}
+
+/* ---------- pinch to zoom ---------- */
+let pinch = null;
+const spread = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+container.addEventListener("touchstart", (e) => {
+  if (e.touches.length !== 2 || !viewer?.pdfDocument) return;
+  const t = e.touches;
+  const x = (t[0].clientX + t[1].clientX) / 2;
+  const y = (t[0].clientY + t[1].clientY) / 2;
+  const box = $("viewer").getBoundingClientRect();
+  pinch = { start: spread(t) || 1, ratio: 1, x, y };
+  $("viewer").style.transformOrigin = `${x - box.left}px ${y - box.top}px`;
+}, { passive: true });
+container.addEventListener("touchmove", (e) => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault();
+  const scale = viewer.currentScale;
+  const min = fitScale * 0.75;
+  pinch.ratio = Math.min(MAX_SCALE / scale, Math.max(min / scale, spread(e.touches) / pinch.start));
+  $("viewer").style.transform = `scale(${pinch.ratio})`;
+}, { passive: false });
+for (const type of ["touchend", "touchcancel"]) {
+  container.addEventListener(type, (e) => {
+    if (!pinch || e.touches.length >= 2) return;
+    const { ratio, x, y } = pinch;
+    pinch = null;
+    $("viewer").style.transform = "";
+    if (Math.abs(ratio - 1) > 0.01) {
+      viewer.updateScale({ scaleFactor: ratio, origin: [x, y], drawingDelay: 200 });
+      updateScroller();
+    }
+  });
+}
+
+/* ---------- load ---------- */
+async function start() {
+  const name = await (await fetch("/name")).text();
+  $("title").textContent = name;
+
+  const pdfjs = await import("./pdf.min.mjs");   // sets globalThis.pdfjsLib
+  const ui = await import("./pdf_viewer.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/app/pdf.worker.min.mjs";
+
+  eventBus = new ui.EventBus();
+  // PDF links to the outside world are switched off; links inside the file work.
+  const linkService = new ui.PDFLinkService({ eventBus });
+  linkService.externalLinkEnabled = false;
+  const findController = new ui.PDFFindController({ eventBus, linkService });
+  viewer = new ui.PDFViewer({
+    container, viewer: $("viewer"), eventBus, linkService, findController,
+    annotationMode: pdfjs.AnnotationMode.ENABLE,
+    annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE,
+    enableAutoLinking: false,
+    removePageBorders: true,
+    imageResourcesPath: "/app/images/",
+    maxCanvasPixels: 16777216,
+  });
+  linkService.setViewer(viewer);
+
+  eventBus.on("pagesinit", () => {
+    fitWidth();
+    container.scrollTop = 0;   // PDF.js scrolls page 1 up under the toolbar
+    showMessage("");
+    updateScroller();
+  });
+  eventBus.on("pagechanging", updateScroller);
+  const count = ({ matchesCount }) => {
+    if (!$("query").value) $("count").textContent = "";
+    else $("count").textContent = `${matchesCount.current}/${matchesCount.total}`;
+  };
+  eventBus.on("updatefindmatchescount", count);
+  eventBus.on("updatefindcontrolstate", count);
+  addEventListener("resize", () => {
+    if (!viewer.pdfDocument || $("viewer").clientWidth === 0) return;
+    const zoomed = viewer.currentScale > fitScale * 1.01;
+    const atStart = !touched || container.scrollTop === 0;
+    if (!zoomed) fitWidth();
+    if (atStart) container.scrollTop = 0;
+    viewer.update();
+    updateScroller();
+  });
+
+  const task = pdfjs.getDocument({
+    url: "/document",
+    disableRange: true,
+    disableStream: true,
+    cMapUrl: "/app/cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: "/app/standard_fonts/",
+    wasmUrl: "/app/wasm/",
+    iccUrl: "/app/iccs/",
+    useWorkerFetch: false,
+    enableXfa: false,
+    // Fonts the PDF does not carry come from PDF.js's own set (Times, Arial,
+    // Courier look-alikes), not from whatever the phone happens to have.
+    useSystemFonts: false,
+  });
+  let protectedFile = false;
+  task.onPassword = async (update, reason) => {
+    protectedFile = true;
+    const wrong = reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD;
+    const value = await dialog(wrong ? "Wrong password. Try again." : "This PDF is password protected.",
+      { password: true, cancel: true });
+    if (value === null) action("close");
+    else update(value);
+  };
+  const doc = await task.promise;
+  $("print").hidden = protectedFile;
+  viewer.setDocument(doc);
+  linkService.setDocument(doc);
+}
+
+start().catch((error) => {
+  console.error(error);
+  const broken = error?.name === "InvalidPDFException";
+  showMessage(broken ? "This file is damaged or is not a PDF."
+    : "Could not open this PDF. If this happens with every file, update Android System WebView.");
+});
+

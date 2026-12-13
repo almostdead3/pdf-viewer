@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PDF Viewer</title>
+<link rel="stylesheet" href="pdf_viewer.css">
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<div id="container" tabindex="0"><div id="viewer" class="pdfViewer"></div></div>
+
+<header id="toolbar">
+  <div class="row" id="mainbar">
+    <button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+    <h1 id="title"></h1>
+    <button id="search" aria-label="Search"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M5 3h9.5L20 8.5V21H4V4a1 1 0 0 1 1-1z"/><circle cx="11.5" cy="12.5" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" d="m13.6 14.6 3 3"/></svg></button>
+    <button id="more" aria-label="More options"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
+  </div>
+  <div class="row" id="findbar" hidden>
+    <button id="findClose" aria-label="Close search"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+    <input id="query" type="search" placeholder="Find in file" autocomplete="off" enterkeyhint="search">
+    <span id="count"></span>
+    <button id="prev" aria-label="Previous match"><svg viewBox="0 0 24 24"><path d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg></button>
+    <button id="next" aria-label="Next match"><svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg></button>
+  </div>
+</header>
+
+<nav id="menu" hidden>
+  <button id="send">Send file…</button>
+  <button id="open">Open with…</button>
+  <button id="print">Print</button>
+  <button id="about">About this viewer</button>
+</nav>
+
+<div id="scroller" hidden>
+  <span id="pill"></span>
+  <span id="handle"><svg viewBox="0 0 24 24"><path d="M12 5l5 6H7zM12 19l-5-6h10z"/></svg></span>
+</div>
+
+<div id="message">Loading…</div>
+
+<div id="dialog" hidden>
+  <form id="dialogBox">
+    <p id="dialogText"></p>
+    <input id="password" type="password" autocomplete="off" hidden>
+    <div><button type="button" id="cancel">Cancel</button><button type="submit" id="ok">OK</button></div>
+  </form>
+</div>
+
+<script src="check.js"></script>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

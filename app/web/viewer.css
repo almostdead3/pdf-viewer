@@ -1,0 +1,46 @@
+:root { --bar: 56px; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; font: 16px sans-serif; }
+
+#container { position: absolute; inset: 0; overflow: auto; touch-action: pan-x pan-y; outline: none; }
+#viewer { padding-top: calc(var(--bar) + 16px); padding-bottom: 24px; }
+#viewer .page { margin: 0 auto 13px; border: 0; box-shadow: none; }
+.finding #container { top: var(--bar); }
+.finding #viewer { padding-top: 16px; }
+#toolbar, #menu, #scroller, #message, #dialog { user-select: none; -webkit-user-select: none; }
+
+#toolbar { position: fixed; top: 0; left: 0; right: 0; height: var(--bar); background: #000;
+  transition: transform .2s; z-index: 10; }
+#toolbar.hide { transform: translateY(-100%); }
+.row { display: flex; align-items: center; height: 100%; padding: 0 4px; }
+button { border: 0; background: none; color: inherit; font: inherit; padding: 0; }
+.row button { flex: none; width: 48px; height: 48px; border-radius: 24px; }
+.row button:active, #menu button:active { background: #444; }
+svg { width: 24px; height: 24px; fill: currentColor; vertical-align: middle; }
+#title { flex: 1; min-width: 0; margin: 0 8px 0 16px; font-size: 20px; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#query { flex: 1; min-width: 0; border: 0; background: none; color: #fff; font: inherit; outline: none; padding: 8px; }
+#count { flex: none; font-size: 14px; color: #bbb; white-space: nowrap; }
+
+#menu { position: fixed; top: 4px; right: 4px; min-width: 220px; background: #303030; border-radius: 4px;
+  padding: 8px 0; z-index: 20; box-shadow: 0 4px 16px rgba(0,0,0,.6); }
+#menu button { display: block; width: 100%; text-align: left; padding: 14px 20px; }
+
+#scroller { position: fixed; right: 0; top: 64px; display: flex; align-items: center; gap: 10px; z-index: 5;
+  transition: opacity .3s; }
+#scroller.faded { opacity: 0; pointer-events: none; }
+#pill { background: #fff; color: #333; border-radius: 18px; padding: 8px 14px; font-size: 14px;
+  box-shadow: 0 1px 6px rgba(0,0,0,.5); }
+#handle { background: #fff; color: #444; width: 40px; height: 48px; border-radius: 24px 0 0 24px;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 6px rgba(0,0,0,.5); touch-action: none; }
+
+#message { position: fixed; left: 24px; right: 24px; top: 45%; text-align: center; color: #ccc; }
+#dialog { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 30; display: flex;
+  align-items: center; justify-content: center; padding: 24px; }
+#dialogBox { background: #303030; border-radius: 6px; padding: 20px; width: 100%; max-width: 360px; }
+#dialogBox p { margin: 0 0 16px; white-space: pre-line; line-height: 1.5; }
+#dialogBox input { width: 100%; font: inherit; color: #fff; background: #222; border: 1px solid #666;
+  border-radius: 4px; padding: 10px; margin-bottom: 16px; }
+#dialogBox div { display: flex; justify-content: flex-end; gap: 8px; }
+#dialogBox div button { color: #8ab4f8; padding: 8px 16px; }

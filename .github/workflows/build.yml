@@ -1,0 +1,39 @@
+name: Build APK
+
+on:
+  workflow_dispatch:   # manual only: Actions -> Build APK -> Run workflow
+
+permissions:
+  contents: write   # only needed to publish the APK under Releases
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build and check the APK
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export KEYSTORE="$RUNNER_TEMP/release.jks"
+          else
+            unset KEYSTORE_PASSWORD
+            echo "::warning::No signing secrets set. Using a temporary key."
+          fi
+          VERSION_CODE=$GITHUB_RUN_NUMBER ./build.sh
+
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum build/PDF-Viewer.apk | tee build/PDF-Viewer.apk.sha256
+          gh release create "v1.0.$GITHUB_RUN_NUMBER" \
+            build/PDF-Viewer.apk build/PDF-Viewer.apk.sha256 \
+            --target "$GITHUB_SHA" --title "PDF Viewer 1.0.$GITHUB_RUN_NUMBER" \
+            --notes "Android 10+. No permissions. No launcher icon. Open a PDF with 'Open with'."
