@@ -161,6 +161,7 @@ public class MainActivity extends Activity {
                     case "/action/send": send(); break;
                     case "/action/open": openWith(); break;
                     case "/action/print": print(); break;
+                    case "/action/printpages": printPages(); break;
                     default: break;
                 }
             }
@@ -180,7 +181,7 @@ public class MainActivity extends Activity {
         i.putExtra(Intent.EXTRA_STREAM, pdf);
         i.setClipData(ClipData.newRawUri(name, pdf));
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        choose(i, "Send file");
+        choose(i, "Share");
     }
 
     private void openWith() {
@@ -199,6 +200,13 @@ public class MainActivity extends Activity {
         } catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(this, "Could not share this file", Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** Locked PDFs: prints the pages the viewer has drawn (the page's print layout). */
+    private void printPages() {
+        PrintManager manager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+        if (manager == null) return;
+        manager.print(name, web.createPrintDocumentAdapter(name), null);
     }
 
     /** Hands the original file to Android's print system, so quality is unchanged. */

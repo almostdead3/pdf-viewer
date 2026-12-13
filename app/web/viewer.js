@@ -28,7 +28,7 @@ function showMessage(text) {
   message.hidden = !text;
 }
 
-/* ---------- dialog (password / about) ---------- */
+/* ---------- password dialog ---------- */
 let dialogDone = null;
 function dialog(text, { password = false, cancel = false } = {}) {
   $("dialogText").textContent = text;
@@ -54,14 +54,54 @@ $("more").addEventListener("click", () => { $("menu").hidden = false; });
 document.addEventListener("pointerdown", (e) => {
   if (!$("menu").hidden && !$("menu").contains(e.target)) $("menu").hidden = true;
 }, true);
-for (const id of ["send", "open", "print"]) {
+for (const id of ["send", "open"]) {
   $(id).addEventListener("click", () => { $("menu").hidden = true; action(id); });
 }
-$("about").addEventListener("click", () => {
-  $("menu").hidden = true;
-  dialog("PDF Viewer\n\nWorks fully offline and asks for no permissions.\n\n" +
-    "PDF rendering by Mozilla PDF.js (Apache License 2.0).");
-});
+$("print").addEventListener("click", () => { $("menu").hidden = true; print(); });
+
+/* ---------- print ---------- */
+let pdfDoc = null;
+let encrypted = false;
+let preparing = false;
+
+// Android prints a normal PDF from the original file (best quality). It cannot
+// open a locked one, so for those the unlocked pages are drawn here and printed.
+async function print() {
+  if (!pdfDoc || preparing) return;
+  if (!encrypted) { action("print"); return; }
+  preparing = true;
+  const area = $("printarea");
+  try {
+    for (const img of area.querySelectorAll("img")) URL.revokeObjectURL(img.src);
+    area.replaceChildren();
+    const dpi = pdfDoc.numPages > 20 ? 150 : 220;
+    for (let n = 1; n <= pdfDoc.numPages; n++) {
+      showMessage(`Preparing to print… ${n}/${pdfDoc.numPages}`);
+      const page = await pdfDoc.getPage(n);
+      const viewport = page.getViewport({ scale: dpi / 72 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      await page.render({ canvas, viewport, intent: "print" }).promise;
+      const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.95));
+      canvas.width = canvas.height = 0;        // free the memory now
+      const img = new Image();
+      img.src = URL.createObjectURL(blob);
+      await img.decode();
+      const sheet = document.createElement("div");
+      sheet.append(img);
+      area.append(sheet);
+    }
+    showMessage("");
+    action("printpages");
+  } catch (error) {
+    console.error(error);
+    showMessage("Could not prepare this file for printing.");
+    setTimeout(() => showMessage(""), 3000);
+  } finally {
+    preparing = false;
+  }
+}
 
 /* ---------- search ---------- */
 function find(again = false, previous = false) {
@@ -254,9 +294,7 @@ async function start() {
     // Courier look-alikes), not from whatever the phone happens to have.
     useSystemFonts: false,
   });
-  let protectedFile = false;
   task.onPassword = async (update, reason) => {
-    protectedFile = true;
     const wrong = reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD;
     const value = await dialog(wrong ? "Wrong password. Try again." : "This PDF is password protected.",
       { password: true, cancel: true });
@@ -264,7 +302,8 @@ async function start() {
     else update(value);
   };
   const doc = await task.promise;
-  $("print").hidden = protectedFile;
+  encrypted = Boolean((await doc.getMetadata()).info.EncryptFilterName);
+  pdfDoc = doc;
   viewer.setDocument(doc);
   linkService.setDocument(doc);
 }

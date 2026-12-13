@@ -5,7 +5,7 @@ browser or chat app and choose **PDF Viewer**.
 
 - Search in the file, long-press to select and copy text
 - Pinch to zoom, smooth vertical scrolling, page counter with fast-scroll handle
-- Send file, Open with, Print
+- Share, Open with, Print (including password-protected PDFs)
 - Password-protected PDFs
 
 ## Safety
