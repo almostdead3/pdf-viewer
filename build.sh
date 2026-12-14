@@ -58,18 +58,18 @@ if [ -z "${KEYSTORE:-}" ]; then
 fi
 apksigner sign --ks "$KEYSTORE" --ks-key-alias pdfviewer \
   --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
-  --out build/PDF-Viewer.apk build/aligned.apk
-apksigner verify build/PDF-Viewer.apk
+  --out build/PDFViewer.apk build/aligned.apk
+apksigner verify build/PDFViewer.apk
 
 # Safety gate: the build fails if the app ever gains a permission or a launcher icon.
-if aapt dump permissions build/PDF-Viewer.apk | grep -q 'uses-permission'; then
+if aapt dump permissions build/PDFViewer.apk | grep -q 'uses-permission'; then
   echo "FAIL: the APK requests a permission"; exit 1
 fi
-if aapt dump badging build/PDF-Viewer.apk | grep -q 'launchable-activity'; then
+if aapt dump badging build/PDFViewer.apk | grep -q 'launchable-activity'; then
   echo "FAIL: the APK has a launcher icon"; exit 1
 fi
-if aapt dump badging build/PDF-Viewer.apk | grep -q 'application-debuggable'; then
+if aapt dump badging build/PDFViewer.apk | grep -q 'application-debuggable'; then
   echo "FAIL: the APK is debuggable"; exit 1
 fi
 echo "OK: no permissions, no launcher icon, not debuggable"
-ls -lh build/PDF-Viewer.apk
+ls -lh build/PDFViewer.apk

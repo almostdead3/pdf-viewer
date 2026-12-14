@@ -32,8 +32,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum build/PDF-Viewer.apk | tee build/PDF-Viewer.apk.sha256
+          sha256sum build/PDFViewer.apk | tee build/PDFViewer.apk.sha256
           gh release create "v1.0.$GITHUB_RUN_NUMBER" \
-            build/PDF-Viewer.apk build/PDF-Viewer.apk.sha256 \
+            build/PDFViewer.apk build/PDFViewer.apk.sha256 \
             --target "$GITHUB_SHA" --title "PDF Viewer 1.0.$GITHUB_RUN_NUMBER" \
             --notes "Android 10+. No permissions. No launcher icon. Open a PDF with 'Open with'."
