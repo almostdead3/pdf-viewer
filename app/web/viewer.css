@@ -58,3 +58,8 @@ svg { width: 24px; height: 24px; fill: currentColor; vertical-align: middle; }
   #printarea div:last-child { break-after: auto; }
   #printarea img { display: block; width: 100%; height: 100%; object-fit: contain; }
 }
+
+/* Search highlight: yellow, with orange for the current match. Multiply keeps the letters black. */
+.textLayer { mix-blend-mode: multiply !important; opacity: 1 !important; }
+.textLayer .highlight { background-color: #fff176 !important; backdrop-filter: none !important; }
+.textLayer .highlight.selected { background-color: #ffa726 !important; }
