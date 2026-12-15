@@ -179,13 +179,30 @@ container.addEventListener("scroll", () => {
 // A short tap shows or hides the bar. A long press is left alone for selecting text.
 let pressedAt = 0;
 container.addEventListener("pointerdown", () => { pressedAt = Date.now(); }, { passive: true });
-// Jump straight to the new zoom (no glide); the old picture stays until PDF.js has redrawn it
-// sharp. PDF.js rounds scales to 0.01, and the toolbar must not hide because the zoom scrolled.
+// A short glide with a GPU transform, then PDF.js redraws the visible part sharp.
+// PDF.js rounds scales to 0.01, and the toolbar must not hide because the zoom scrolled.
+let animating = false;
 function animateZoom(ratio, x, y) {
-  zooming = true;
-  viewer.updateScale({ scaleFactor: ratio, origin: [x, y], drawingDelay: 150 });
-  updateScroller();
-  setTimeout(() => { zooming = false; }, 300);
+  if (animating) return;
+  animating = zooming = true;
+  const v = $("viewer");
+  const box = v.getBoundingClientRect();
+  v.style.transformOrigin = `${x - box.left}px ${y - box.top}px`;
+  v.style.willChange = "transform";
+  v.style.transition = "none";
+  v.style.transform = "scale(1)";
+  v.getBoundingClientRect();
+  v.style.transition = "transform 160ms ease-out";
+  v.style.transform = `scale(${ratio})`;
+  setTimeout(() => {
+    v.style.transition = "none";
+    viewer.updateScale({ scaleFactor: ratio, origin: [x, y], drawingDelay: 150 });
+    v.style.transform = "";
+    v.style.willChange = "";
+    updateScroller();
+    animating = false;
+    setTimeout(() => { zooming = false; }, 300);
+  }, 170);
 }
 
 let lastTap = null;
