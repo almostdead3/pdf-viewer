@@ -179,9 +179,29 @@ container.addEventListener("scroll", () => {
 // A short tap shows or hides the bar. A long press is left alone for selecting text.
 let pressedAt = 0;
 container.addEventListener("pointerdown", () => { pressedAt = Date.now(); }, { passive: true });
-container.addEventListener("click", () => {
-  const tap = Date.now() - pressedAt < 300;
-  if (tap && $("findbar").hidden && getSelection().isCollapsed) toolbar.classList.toggle("hide");
+let lastTap = null;
+let barTimer = 0;
+container.addEventListener("click", (e) => {
+  if (Date.now() - pressedAt >= 300) return;
+  const now = Date.now();
+  if (lastTap && now - lastTap.at < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+    // Double tap: zoom in to 2.5x, or back to fit-width if already zoomed.
+    lastTap = null;
+    clearTimeout(barTimer);
+    if (!viewer?.pdfDocument) return;
+    const now = viewer.currentScale;
+    const target = now > fitScale * 1.05 ? fitScale : Math.min(MAX_SCALE, fitScale * 2.5);
+    viewer.updateScale({ scaleFactor: target / now, origin: [e.clientX, e.clientY], drawingDelay: 100 });
+    getSelection().removeAllRanges();
+    updateScroller();
+    return;
+  }
+  lastTap = { at: now, x: e.clientX, y: e.clientY };
+  // Wait briefly so a double tap does not also flash the toolbar.
+  clearTimeout(barTimer);
+  barTimer = setTimeout(() => {
+    if ($("findbar").hidden && getSelection().isCollapsed) toolbar.classList.toggle("hide");
+  }, 300);
 });
 $("handle").addEventListener("pointerdown", (e) => {
   dragging = true;
