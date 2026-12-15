@@ -63,3 +63,6 @@ svg { width: 24px; height: 24px; fill: currentColor; vertical-align: middle; }
 .textLayer { mix-blend-mode: multiply !important; opacity: 1 !important; }
 .textLayer .highlight { background-color: #fff176 !important; backdrop-filter: none !important; }
 .textLayer .highlight.selected { background-color: #ffa726 !important; }
+
+/* No spinner while a page is redrawn sharp: the old picture stays until the new one is ready. */
+.pdfViewer .page.loadingIcon::after, .pdfViewer .page.loading::after { display: none !important; }

@@ -179,32 +179,16 @@ container.addEventListener("scroll", () => {
 // A short tap shows or hides the bar. A long press is left alone for selecting text.
 let pressedAt = 0;
 container.addEventListener("pointerdown", () => { pressedAt = Date.now(); }, { passive: true });
-// Glide to the new zoom with a GPU transform on a ready layer, then let PDF.js redraw
-// sharply. PDF.js rounds scales to 0.01, so the ratio is rounded the same way to avoid a jump.
+// Jump straight to the new zoom (no glide); the old picture stays until PDF.js has redrawn it
+// sharp. PDF.js rounds scales to 0.01, and the toolbar must not hide because the zoom scrolled.
 function animateZoom(ratio, x, y) {
-  animating = zooming = true;
-  const v = $("viewer");
-  const box = v.getBoundingClientRect();
-  v.style.transformOrigin = `${x - box.left}px ${y - box.top}px`;
-  v.style.willChange = "transform";
-  v.style.transition = "none";
-  v.style.transform = "scale(1)";
-  v.getBoundingClientRect();
-  v.style.transition = "transform 280ms cubic-bezier(.25,.8,.25,1)";
-  v.style.transform = `scale(${ratio})`;
-  setTimeout(() => {
-    v.style.transition = "none";
-    viewer.updateScale({ scaleFactor: ratio, origin: [x, y], drawingDelay: 0 });
-    v.style.transform = "";
-    v.style.willChange = "";
-    updateScroller();
-    animating = false;
-    setTimeout(() => { zooming = false; }, 250);
-  }, 290);
+  zooming = true;
+  viewer.updateScale({ scaleFactor: ratio, origin: [x, y], drawingDelay: 150 });
+  updateScroller();
+  setTimeout(() => { zooming = false; }, 300);
 }
 
 let lastTap = null;
-let animating = false;
 let zooming = false;   // zoom moves the scroll position; that must not hide the toolbar
 let barTimer = 0;
 container.addEventListener("click", (e) => {
@@ -218,7 +202,6 @@ container.addEventListener("click", (e) => {
     const now = viewer.currentScale;
     const target = now > fitScale * 1.05 ? fitScale : Math.min(MAX_SCALE, fitScale * 2.5);
     getSelection().removeAllRanges();
-    if (animating) return;
     animateZoom(Math.round(target * 100) / 100 / now, e.clientX, e.clientY);
     return;
   }
