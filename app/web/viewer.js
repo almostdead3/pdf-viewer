@@ -180,6 +180,7 @@ container.addEventListener("scroll", () => {
 let pressedAt = 0;
 container.addEventListener("pointerdown", () => { pressedAt = Date.now(); }, { passive: true });
 let lastTap = null;
+let animating = false;
 let barTimer = 0;
 container.addEventListener("click", (e) => {
   if (Date.now() - pressedAt >= 300) return;
@@ -191,9 +192,26 @@ container.addEventListener("click", (e) => {
     if (!viewer?.pdfDocument) return;
     const now = viewer.currentScale;
     const target = now > fitScale * 1.05 ? fitScale : Math.min(MAX_SCALE, fitScale * 2.5);
-    viewer.updateScale({ scaleFactor: target / now, origin: [e.clientX, e.clientY], drawingDelay: 100 });
     getSelection().removeAllRanges();
-    updateScroller();
+    if (animating) return;
+    animating = true;
+    // Glide with a GPU transform first, then let PDF.js redraw sharply at the new size.
+    const ratio = target / now;
+    const box = $("viewer").getBoundingClientRect();
+    const v = $("viewer");
+    v.style.transformOrigin = `${e.clientX - box.left}px ${e.clientY - box.top}px`;
+    v.style.transition = "none";
+    v.style.transform = "scale(1)";
+    v.getBoundingClientRect();
+    v.style.transition = "transform 260ms cubic-bezier(.2,.8,.2,1)";
+    v.style.transform = `scale(${ratio})`;
+    setTimeout(() => {
+      v.style.transition = "none";
+      v.style.transform = "";
+      viewer.updateScale({ scaleFactor: ratio, origin: [e.clientX, e.clientY], drawingDelay: 0 });
+      updateScroller();
+      animating = false;
+    }, 270);
     return;
   }
   lastTap = { at: now, x: e.clientX, y: e.clientY };
