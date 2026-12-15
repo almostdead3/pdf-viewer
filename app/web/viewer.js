@@ -283,7 +283,7 @@ async function start() {
     enableAutoLinking: false,
     removePageBorders: true,
     imageResourcesPath: "/app/images/",
-    maxCanvasPixels: 16777216,
+    maxCanvasPixels: 4194304,
   });
   linkService.setViewer(viewer);
 
