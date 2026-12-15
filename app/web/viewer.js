@@ -170,7 +170,7 @@ function flashScroller() {
 container.addEventListener("scroll", () => {
   const top = container.scrollTop;
   if ($("findbar").hidden && Math.abs(top - lastTop) > 6) {
-    toolbar.classList.toggle("hide", top > lastTop && top > 56);
+    if (!zooming) toolbar.classList.toggle("hide", top > lastTop && top > 56);
   }
   lastTop = top;
   updateScroller();
@@ -179,7 +179,33 @@ container.addEventListener("scroll", () => {
 // A short tap shows or hides the bar. A long press is left alone for selecting text.
 let pressedAt = 0;
 container.addEventListener("pointerdown", () => { pressedAt = Date.now(); }, { passive: true });
+// Glide to the new zoom with a GPU transform on a ready layer, then let PDF.js redraw
+// sharply. PDF.js rounds scales to 0.01, so the ratio is rounded the same way to avoid a jump.
+function animateZoom(ratio, x, y) {
+  animating = zooming = true;
+  const v = $("viewer");
+  const box = v.getBoundingClientRect();
+  v.style.transformOrigin = `${x - box.left}px ${y - box.top}px`;
+  v.style.willChange = "transform";
+  v.style.transition = "none";
+  v.style.transform = "scale(1)";
+  v.getBoundingClientRect();
+  v.style.transition = "transform 280ms cubic-bezier(.25,.8,.25,1)";
+  v.style.transform = `scale(${ratio})`;
+  setTimeout(() => {
+    v.style.transition = "none";
+    viewer.updateScale({ scaleFactor: ratio, origin: [x, y], drawingDelay: 0 });
+    v.style.transform = "";
+    v.style.willChange = "";
+    updateScroller();
+    animating = false;
+    setTimeout(() => { zooming = false; }, 250);
+  }, 290);
+}
+
 let lastTap = null;
+let animating = false;
+let zooming = false;   // zoom moves the scroll position; that must not hide the toolbar
 let barTimer = 0;
 container.addEventListener("click", (e) => {
   if (Date.now() - pressedAt >= 300) return;
@@ -191,9 +217,9 @@ container.addEventListener("click", (e) => {
     if (!viewer?.pdfDocument) return;
     const now = viewer.currentScale;
     const target = now > fitScale * 1.05 ? fitScale : Math.min(MAX_SCALE, fitScale * 2.5);
-    viewer.updateScale({ scaleFactor: target / now, origin: [e.clientX, e.clientY], drawingDelay: 100 });
     getSelection().removeAllRanges();
-    updateScroller();
+    if (animating) return;
+    animateZoom(Math.round(target * 100) / 100 / now, e.clientX, e.clientY);
     return;
   }
   lastTap = { at: now, x: e.clientX, y: e.clientY };
@@ -245,7 +271,9 @@ for (const type of ["touchend", "touchcancel"]) {
     pinch = null;
     $("viewer").style.transform = "";
     if (Math.abs(ratio - 1) > 0.01) {
+      zooming = true;
       viewer.updateScale({ scaleFactor: ratio, origin: [x, y], drawingDelay: 200 });
+      setTimeout(() => { zooming = false; }, 300);
       updateScroller();
     }
   });
