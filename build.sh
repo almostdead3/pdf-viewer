@@ -33,6 +33,21 @@ cp "$P"/wasm/{jbig2,openjpeg,qcms_bg}.wasm \
    "$P"/wasm/LICENSE_* build/assets/wasm/
 cp "$P"/LICENSE build/assets/LICENSE_PDFJS
 
+# Make the web files run on old Android System WebView versions: rewrite newer
+# JavaScript/CSS syntax into older syntax (Chrome 64+), and put small fill-ins
+# for newer built-in functions (compat.js) in front of the PDF.js worker.
+# esbuild is pinned to an exact version and does nothing else to the code.
+ESBUILD_VERSION=0.25.0
+npm install --prefix build/tools --no-save --ignore-scripts --no-audit --no-fund \
+  "esbuild@$ESBUILD_VERSION" >/dev/null
+ESBUILD=build/tools/node_modules/.bin/esbuild
+for f in pdf.min.mjs pdf.worker.min.mjs pdf_viewer.mjs viewer.js check.js compat.js viewer.css pdf_viewer.css; do
+  "$ESBUILD" "build/assets/$f" --target=chrome64 --allow-overwrite \
+    --outfile="build/assets/$f" --log-level=error
+done
+cat build/assets/compat.js build/assets/pdf.worker.min.mjs > build/worker.tmp
+mv build/worker.tmp build/assets/pdf.worker.min.mjs
+
 aapt2 compile --dir app/res -o build/res.zip
 aapt2 link -o build/unsigned.apk -I "$ANDROID_JAR" --manifest app/AndroidManifest.xml \
   -A build/assets --min-sdk-version 29 --target-sdk-version 34 \

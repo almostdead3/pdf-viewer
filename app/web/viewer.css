@@ -27,10 +27,10 @@ svg { width: 24px; height: 24px; fill: currentColor; vertical-align: middle; }
   padding: 8px 0; z-index: 20; box-shadow: 0 4px 16px rgba(0,0,0,.6); }
 #menu button { display: block; width: 100%; text-align: left; padding: 14px 20px; }
 
-#scroller { position: fixed; right: 0; top: 64px; display: flex; align-items: center; gap: 10px; z-index: 5;
+#scroller { position: fixed; right: 0; top: 64px; display: flex; align-items: center; z-index: 5;
   transition: opacity .3s; }
 #scroller.faded { opacity: 0; pointer-events: none; }
-#pill { background: #fff; color: #333; border-radius: 18px; padding: 8px 14px; font-size: 14px;
+#pill { margin-right: 10px; background: #fff; color: #333; border-radius: 18px; padding: 8px 14px; font-size: 14px;
   box-shadow: 0 1px 6px rgba(0,0,0,.5); }
 #handle { background: #fff; color: #444; width: 40px; height: 48px; border-radius: 24px 0 0 24px;
   display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 6px rgba(0,0,0,.5); touch-action: none; }
@@ -42,8 +42,8 @@ svg { width: 24px; height: 24px; fill: currentColor; vertical-align: middle; }
 #dialogBox p { margin: 0 0 16px; white-space: pre-line; line-height: 1.5; }
 #dialogBox input { width: 100%; font: inherit; color: #fff; background: #222; border: 1px solid #666;
   border-radius: 4px; padding: 10px; margin-bottom: 16px; }
-#dialogBox div { display: flex; justify-content: flex-end; gap: 8px; }
-#dialogBox div button { color: #8ab4f8; padding: 8px 16px; }
+#dialogBox div { display: flex; justify-content: flex-end; }
+#dialogBox div button { margin-left: 8px; color: #8ab4f8; padding: 8px 16px; }
 
 #message:not([hidden]) { background: rgba(0,0,0,.85); padding: 12px; border-radius: 8px; z-index: 25; }
 
