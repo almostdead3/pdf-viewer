@@ -22,7 +22,8 @@ browser or chat app and choose **PDF Viewer**.
 - The build fails if the APK ever gains a permission or a launcher icon.
 
 No app can be guaranteed 100% safe. Keep **Android System WebView** updated: it
-is the sandbox, and old versions may not run the viewer at all.
+is the sandbox. The viewer's code is converted at build time so it also runs on
+older WebView versions (Chrome 64 or newer).
 
 Scanned PDFs are pictures of pages, so they have no text to search or select.
 
