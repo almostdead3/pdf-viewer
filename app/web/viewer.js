@@ -263,14 +263,19 @@ for (const type of ["touchend", "touchcancel"]) {
 }
 
 /* ---------- load ---------- */
+let stage = "start";
 async function start() {
+  stage = "read name";
   const name = await (await fetch("/name")).text();
   $("title").textContent = name;
 
+  stage = "load pdf.js";
   const pdfjs = await import("./pdf.min.mjs");   // sets globalThis.pdfjsLib
+  stage = "load viewer";
   const ui = await import("./pdf_viewer.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = "/app/pdf.worker.min.mjs";
 
+  stage = "set up viewer";
   eventBus = new ui.EventBus();
   // PDF links to the outside world are switched off; links inside the file work.
   const linkService = new ui.PDFLinkService({ eventBus });
@@ -310,6 +315,7 @@ async function start() {
     updateScroller();
   });
 
+  stage = "open file";
   const task = pdfjs.getDocument({
     url: "/document",
     disableRange: true,
@@ -333,16 +339,19 @@ async function start() {
     else update(value);
   };
   const doc = await task.promise;
-  encrypted = Boolean((await doc.getMetadata()).info.EncryptFilterName);
+  stage = "show pages";
   pdfDoc = doc;
   viewer.setDocument(doc);
   linkService.setDocument(doc);
+  // Only used to decide how to print a locked file; never allowed to stop a file opening.
+  try { encrypted = Boolean((await doc.getMetadata()).info.EncryptFilterName); } catch (e) { console.error(e); }
 }
 
 start().catch((error) => {
   console.error(error);
   const broken = error?.name === "InvalidPDFException";
   showMessage(broken ? "This file is damaged or is not a PDF."
-    : "Could not open this PDF. If this happens with every file, update Android System WebView.");
+    : "Could not open this PDF. If this happens with every file, update Android System WebView.\n\n" +
+      `(step: ${stage}; ${error?.name || "Error"}: ${String(error?.message || error).slice(0, 160)})`);
 });
 

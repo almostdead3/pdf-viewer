@@ -66,3 +66,5 @@ svg { width: 24px; height: 24px; fill: currentColor; vertical-align: middle; }
 
 /* No spinner while a page is redrawn sharp: the old picture stays until the new one is ready. */
 .pdfViewer .page.loadingIcon::after, .pdfViewer .page.loading::after { display: none !important; }
+
+#message { white-space: pre-line; }
