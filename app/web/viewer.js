@@ -264,6 +264,14 @@ for (const type of ["touchend", "touchcancel"]) {
 
 /* ---------- load ---------- */
 let stage = "start";
+const problems = [];
+const remember = (text) => { problems.push(String(text).slice(0, 140)); if (problems.length > 3) problems.shift(); };
+addEventListener("error", (e) => remember(e.message));
+addEventListener("unhandledrejection", (e) => remember(e.reason?.message || e.reason));
+for (const kind of ["error", "warn"]) {
+  const original = console[kind].bind(console);
+  console[kind] = (...args) => { remember(args.map((x) => x?.message || x).join(" ")); original(...args); };
+}
 async function start() {
   stage = "read name";
   const name = await (await fetch("/name")).text();
@@ -299,6 +307,16 @@ async function start() {
     updateScroller();
   });
   eventBus.on("pagechanging", updateScroller);
+  // If the pages never get drawn (for example a WebView that is too old), say so
+  // instead of leaving a black screen.
+  let drawn = false;
+  eventBus.on("pagerendered", (e) => { if (!e.error) drawn = true; });
+  eventBus.on("pagesinit", () => {
+    setTimeout(() => {
+      if (!drawn) showMessage("The pages could not be drawn. Please update Android System WebView.\n\n" +
+        `(${problems.join(" | ") || "no details"})`);
+    }, 8000);
+  });
   const count = ({ matchesCount }) => {
     if (!$("query").value) $("count").textContent = "";
     else $("count").textContent = `${matchesCount.current}/${matchesCount.total}`;

@@ -33,20 +33,39 @@ cp "$P"/wasm/{jbig2,openjpeg,qcms_bg}.wasm \
    "$P"/wasm/LICENSE_* build/assets/wasm/
 cp "$P"/LICENSE build/assets/LICENSE_PDFJS
 
-# Make the web files run on old Android System WebView versions: rewrite newer
-# JavaScript/CSS syntax into older syntax (Chrome 64+), and put small fill-ins
-# for newer built-in functions (compat.js) in front of the PDF.js worker.
-# esbuild is pinned to an exact version and does nothing else to the code.
-ESBUILD_VERSION=0.25.0
+# Make the web files run on old Android System WebView versions (Chrome 64+):
+#  1. PDF.js sizes page layers with the CSS function round(), which only the
+#     newest WebView knows; plain calc() gives the same size to the pixel.
+#  2. esbuild and lightningcss (both pinned to exact versions) rewrite newer
+#     JavaScript and CSS syntax into older syntax and do nothing else.
+#  3. compat.js, small fill-ins for newer built-in functions, goes in front of
+#     the PDF.js worker (and is loaded first in the page).
+sed -i -E 's/round\(down, (var\(--total-scale-factor\) \* \$\{[A-Za-z0-9_]+\}px), var\(--scale-round-[xy]\)\)/calc(\1)/g' \
+  build/assets/pdf.min.mjs
+if grep -q 'round(down, var(--total-scale-factor)' build/assets/pdf.min.mjs; then
+  echo "FAIL: PDF.js still uses CSS round()"; exit 1
+fi
 npm install --prefix build/tools --no-save --ignore-scripts --no-audit --no-fund \
-  "esbuild@$ESBUILD_VERSION" >/dev/null
+  esbuild@0.25.0 lightningcss@1.30.1 >/dev/null
 ESBUILD=build/tools/node_modules/.bin/esbuild
-for f in pdf.min.mjs pdf.worker.min.mjs pdf_viewer.mjs viewer.js check.js compat.js viewer.css pdf_viewer.css; do
+for f in pdf.min.mjs pdf.worker.min.mjs pdf_viewer.mjs viewer.js check.js compat.js; do
   "$ESBUILD" "build/assets/$f" --target=chrome64 --allow-overwrite \
     --outfile="build/assets/$f" --log-level=error
 done
+for f in viewer.css pdf_viewer.css; do
+  NODE_PATH=build/tools/node_modules node tools/lower-css.cjs "build/assets/$f" "build/assets/$f.tmp"
+  mv "build/assets/$f.tmp" "build/assets/$f"
+done
 cat build/assets/compat.js build/assets/pdf.worker.min.mjs > build/worker.tmp
 mv build/worker.tmp build/assets/pdf.worker.min.mjs
+
+# Safety gate: fail the build if syntax too new for old WebView is still present.
+if grep -lE '(^|[^A-Za-z0-9_])static ?\{|\?\?=|\|\|=|&&=' build/assets/*.mjs build/assets/viewer.js build/assets/compat.js 2>/dev/null; then
+  echo "FAIL: newer JavaScript syntax is still present"; exit 1
+fi
+if grep -nE '(^|[ ;{])inset:|light-dark\(|^\s*&' build/assets/*.css | head -3 | grep .; then
+  echo "FAIL: newer CSS is still present"; exit 1
+fi
 
 aapt2 compile --dir app/res -o build/res.zip
 aapt2 link -o build/unsigned.apk -I "$ANDROID_JAR" --manifest app/AndroidManifest.xml \
