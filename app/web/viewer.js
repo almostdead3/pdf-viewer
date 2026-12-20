@@ -265,12 +265,17 @@ for (const type of ["touchend", "touchcancel"]) {
 /* ---------- load ---------- */
 let stage = "start";
 const problems = [];
-const remember = (text) => { problems.push(String(text).slice(0, 140)); if (problems.length > 3) problems.shift(); };
+const remember = (text) => { problems.push(String(text).slice(0, 120)); if (problems.length > 4) problems.shift(); };
 addEventListener("error", (e) => remember(e.message));
 addEventListener("unhandledrejection", (e) => remember(e.reason?.message || e.reason));
-for (const kind of ["error", "warn"]) {
+for (const kind of ["error", "warn", "log"]) {
   const original = console[kind].bind(console);
-  console[kind] = (...args) => { remember(args.map((x) => x?.message || x).join(" ")); original(...args); };
+  console[kind] = (...args) => {
+    const text = args.map((x) => x?.message || x).join(" ");
+    // PDF.js reports its warnings (fonts, images) through console.log.
+    if (kind !== "log" || text.startsWith("Warning:")) remember(text);
+    original(...args);
+  };
 }
 async function start() {
   stage = "read name";
@@ -314,7 +319,6 @@ async function start() {
   const looksBlank = () => {
     const canvas = document.querySelector(".page canvas");
     if (!canvas) return true;
-    if (document.querySelector(".textLayer span")) return false;
     try {
       const probe = document.createElement("canvas");
       probe.width = probe.height = 32;
@@ -332,7 +336,7 @@ async function start() {
       if (drawn && !looksBlank()) return;
       const chrome = (navigator.userAgent.match(/Chrome\/[\d.]+/) || ["unknown WebView"])[0];
       showMessage("Nothing could be drawn on this page. If every PDF looks like this, update Android System WebView.\n\n" +
-        `(${chrome}; ${problems.join(" | ") || "no errors reported"})`);
+        `(${chrome}; text items: ${document.querySelectorAll(".textLayer span").length}; ${problems.join(" | ") || "no errors reported"})`);
     }, 8000);
   });
   const count = ({ matchesCount }) => {
