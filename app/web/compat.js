@@ -108,4 +108,42 @@
   def(Set.prototype, "intersection", function (o) { var s = new Set(); this.forEach(function (x) { if (o.has(x)) s.add(x); }); return s; });
   def(Set.prototype, "difference", function (o) { var s = new Set(); this.forEach(function (x) { if (!o.has(x)) s.add(x); }); return s; });
   def(Set.prototype, "isSubsetOf", function (o) { var ok = true; this.forEach(function (x) { if (!o.has(x)) ok = false; }); return ok; });
+  // ArrayBuffer.transfer / transferToFixedLength (Chrome 114): PDF.js uses them to
+  // trim buffers. This copy gives the same result; the old buffer is just not detached.
+  function transfer(n) {
+    n = n === undefined ? this.byteLength : Math.trunc(n) || 0;
+    var out = new ArrayBuffer(n);
+    new Uint8Array(out).set(new Uint8Array(this, 0, Math.min(n, this.byteLength)));
+    return out;
+  }
+  def(g.ArrayBuffer && ArrayBuffer.prototype, "transfer", transfer);
+  def(g.ArrayBuffer && ArrayBuffer.prototype, "transferToFixedLength", transfer);
+  // Blob / Response .bytes() (Chrome 122)
+  function bytes() { return this.arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+  def(g.Blob && Blob.prototype, "bytes", bytes);
+  def(g.Response && Response.prototype, "bytes", bytes);
+  def(g.crypto, "randomUUID", function () {
+    var b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var h = Array.prototype.map.call(b, function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("");
+    return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+  });
+  // Iterator helpers (Chrome 122): map.values().find(...), set.values().some(...), etc.
+  var IteratorProto = Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]()));
+  def(IteratorProto, "toArray", function () { return Array.from(this); });
+  def(IteratorProto, "forEach", function (f) { var i = 0; for (var x of this) f(x, i++); });
+  def(IteratorProto, "some", function (f) { var i = 0; for (var x of this) if (f(x, i++)) return true; return false; });
+  def(IteratorProto, "every", function (f) { var i = 0; for (var x of this) if (!f(x, i++)) return false; return true; });
+  def(IteratorProto, "find", function (f) { var i = 0; for (var x of this) if (f(x, i++)) return x; });
+  def(IteratorProto, "reduce", function (f, init) {
+    var i = 0, acc = init, first = arguments.length < 2;
+    for (var x of this) { if (first) { acc = x; first = false; } else acc = f(acc, x, i); i++; }
+    if (first) throw new TypeError("Reduce of empty iterator with no initial value");
+    return acc;
+  });
+  def(IteratorProto, "map", function (f) { var it = this; return (function* () { var i = 0; for (var x of it) yield f(x, i++); })(); });
+  def(IteratorProto, "filter", function (f) { var it = this; return (function* () { var i = 0; for (var x of it) if (f(x, i++)) yield x; })(); });
+  def(IteratorProto, "take", function (n) { var it = this; return (function* () { var i = 0; if (n <= 0) return; for (var x of it) { yield x; if (++i >= n) return; } })(); });
+  def(IteratorProto, "drop", function (n) { var it = this; return (function* () { var i = 0; for (var x of it) if (i++ >= n) yield x; })(); });
+  def(IteratorProto, "flatMap", function (f) { var it = this; return (function* () { var i = 0; for (var x of it) yield* f(x, i++); })(); });
 })(typeof globalThis !== "undefined" ? globalThis : self);
