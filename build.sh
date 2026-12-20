@@ -31,6 +31,9 @@ cp -r "$P"/legacy/web/images "$P"/cmaps "$P"/standard_fonts "$P"/iccs build/asse
 mkdir build/assets/wasm
 cp "$P"/wasm/{jbig2,openjpeg,qcms_bg}.wasm \
    "$P"/wasm/LICENSE_* build/assets/wasm/
+# Plain-JavaScript versions of the image decoders, used when the WebView is too
+# old to run WebAssembly under this app's strict security policy (Chrome < 97).
+cp "$P"/wasm/{jbig2,openjpeg}_nowasm_fallback.js build/assets/wasm/
 cp "$P"/LICENSE build/assets/LICENSE_PDFJS
 
 # Make the web files run on old Android System WebView versions (Chrome 64+):
@@ -48,7 +51,8 @@ fi
 npm install --prefix build/tools --no-save --ignore-scripts --no-audit --no-fund \
   esbuild@0.25.0 lightningcss@1.30.1 >/dev/null
 ESBUILD=build/tools/node_modules/.bin/esbuild
-for f in pdf.min.mjs pdf.worker.min.mjs pdf_viewer.mjs viewer.js check.js compat.js; do
+for f in pdf.min.mjs pdf.worker.min.mjs pdf_viewer.mjs viewer.js check.js compat.js \
+    wasm/jbig2_nowasm_fallback.js wasm/openjpeg_nowasm_fallback.js; do
   "$ESBUILD" "build/assets/$f" --target=chrome64 --allow-overwrite \
     --outfile="build/assets/$f" --log-level=error
 done
