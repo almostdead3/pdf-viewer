@@ -335,8 +335,10 @@ async function start() {
     setTimeout(() => {
       if (drawn && !looksBlank()) return;
       const chrome = (navigator.userAgent.match(/Chrome\/[\d.]+/) || ["unknown WebView"])[0];
-      showMessage("Nothing could be drawn on this page. If every PDF looks like this, update Android System WebView.\n\n" +
-        `(${chrome}; text items: ${document.querySelectorAll(".textLayer span").length}; ${problems.join(" | ") || "no errors reported"})`);
+      const base = "Nothing could be drawn on this page. If every PDF looks like this, update Android System WebView.\n\n" +
+        `(${chrome}; text items: ${document.querySelectorAll(".textLayer span").length}; ${problems.join(" | ") || "no errors reported"})`;
+      showMessage(base);
+      diagnose().then((result) => showMessage(`${base}\n\n[${result}]`));
     }, 8000);
   });
   const count = ({ matchesCount }) => {
@@ -385,6 +387,44 @@ async function start() {
   linkService.setDocument(doc);
   // Only used to decide how to print a locked file; never allowed to stop a file opening.
   try { encrypted = Boolean((await doc.getMetadata()).info.EncryptFilterName); } catch (e) { console.error(e); }
+}
+
+
+// Draws page 1 small, off screen, and reports what happened (only used when the
+// page on screen stayed blank).
+async function diagnose() {
+  const out = [];
+  const started = Date.now();
+  try {
+    const page = await pdfDoc.getPage(1);
+    const ops = await page.getOperatorList();
+    out.push(`ops ${ops.fnArray.length}`);
+    const viewport = page.getViewport({ scale: 0.5 });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    await Promise.race([
+      page.render({ canvas, viewport }).promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 15000)),
+    ]);
+    const px = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let dark = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i] < 200) dark++;
+    out.push(`test render dark px ${dark}`);
+  } catch (e) {
+    out.push(`test ${e?.name}: ${String(e?.message || e).slice(0, 100)}`);
+  }
+  try {
+    const c = document.createElement("canvas").getContext("2d");
+    c.font = "20px sans-serif"; c.fillStyle = "#000"; c.fillText("Ag", 2, 20);
+    out.push(`fonts ${document.fonts ? document.fonts.size : "none"}`);
+    out.push(`worker ${typeof Worker}`);
+  } catch (e) { out.push(`canvas ${e?.message}`); }
+  out.push(`${Date.now() - started}ms`);
+  return out.join("; ") + (problems.length ? ` | ${problems.join(" | ")}` : "");
 }
 
 start().catch((error) => {
