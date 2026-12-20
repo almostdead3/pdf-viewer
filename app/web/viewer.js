@@ -308,13 +308,31 @@ async function start() {
   });
   eventBus.on("pagechanging", updateScroller);
   // If the pages never get drawn (for example a WebView that is too old), say so
-  // instead of leaving a black screen.
+  // instead of leaving a black or blank screen.
   let drawn = false;
   eventBus.on("pagerendered", (e) => { if (!e.error) drawn = true; });
+  const looksBlank = () => {
+    const canvas = document.querySelector(".page canvas");
+    if (!canvas) return true;
+    if (document.querySelector(".textLayer span")) return false;
+    try {
+      const probe = document.createElement("canvas");
+      probe.width = probe.height = 32;
+      const context = probe.getContext("2d");
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, 32, 32);
+      context.drawImage(canvas, 0, 0, 32, 32);
+      const px = context.getImageData(0, 0, 32, 32).data;
+      for (let i = 0; i < px.length; i += 4) if (px[i] < 250 || px[i + 1] < 250 || px[i + 2] < 250) return false;
+      return true;
+    } catch (e) { return false; }
+  };
   eventBus.on("pagesinit", () => {
     setTimeout(() => {
-      if (!drawn) showMessage("The pages could not be drawn. Please update Android System WebView.\n\n" +
-        `(${problems.join(" | ") || "no details"})`);
+      if (drawn && !looksBlank()) return;
+      const chrome = (navigator.userAgent.match(/Chrome\/[\d.]+/) || ["unknown WebView"])[0];
+      showMessage("Nothing could be drawn on this page. If every PDF looks like this, update Android System WebView.\n\n" +
+        `(${chrome}; ${problems.join(" | ") || "no errors reported"})`);
     }, 8000);
   });
   const count = ({ matchesCount }) => {
@@ -370,6 +388,6 @@ start().catch((error) => {
   const broken = error?.name === "InvalidPDFException";
   showMessage(broken ? "This file is damaged or is not a PDF."
     : "Could not open this PDF. If this happens with every file, update Android System WebView.\n\n" +
-      `(step: ${stage}; ${error?.name || "Error"}: ${String(error?.message || error).slice(0, 160)})`);
+      `(${(navigator.userAgent.match(/Chrome\/[\d.]+/) || ["?"])[0]}; step: ${stage}; ${error?.name || "Error"}: ${String(error?.message || error).slice(0, 160)})`);
 });
 
