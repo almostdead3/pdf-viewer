@@ -264,6 +264,23 @@ for (const type of ["touchend", "touchcancel"]) {
 
 /* ---------- load ---------- */
 let stage = "start";
+let pdfjsLib = null;
+const documentOptions = () => ({
+    url: "/document",
+    disableRange: true,
+    disableStream: true,
+    cMapUrl: "/app/cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: "/app/standard_fonts/",
+    wasmUrl: "/app/wasm/",
+    iccUrl: "/app/iccs/",
+    useWorkerFetch: false,
+    enableXfa: false,
+    // Fonts the PDF does not carry come from PDF.js's own set (Times, Arial,
+    // Courier look-alikes), not from whatever the phone happens to have.
+    useSystemFonts: false,
+});
+
 const problems = [];
 const remember = (text) => { problems.push(String(text).slice(0, 120)); if (problems.length > 4) problems.shift(); };
 addEventListener("error", (e) => remember(e.message));
@@ -358,21 +375,8 @@ async function start() {
   });
 
   stage = "open file";
-  const task = pdfjs.getDocument({
-    url: "/document",
-    disableRange: true,
-    disableStream: true,
-    cMapUrl: "/app/cmaps/",
-    cMapPacked: true,
-    standardFontDataUrl: "/app/standard_fonts/",
-    wasmUrl: "/app/wasm/",
-    iccUrl: "/app/iccs/",
-    useWorkerFetch: false,
-    enableXfa: false,
-    // Fonts the PDF does not carry come from PDF.js's own set (Times, Arial,
-    // Courier look-alikes), not from whatever the phone happens to have.
-    useSystemFonts: false,
-  });
+  pdfjsLib = pdfjs;
+  const task = pdfjs.getDocument(documentOptions());
   task.onPassword = async (update, reason) => {
     const wrong = reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD;
     const value = await dialog(wrong ? "Wrong password. Try again." : "This PDF is password protected.",
@@ -416,6 +420,35 @@ async function diagnose() {
     out.push(`test render dark px ${dark}`);
   } catch (e) {
     out.push(`test ${e?.name}: ${String(e?.message || e).slice(0, 100)}`);
+  }
+  // Run PDF.js on the main thread (no worker) so its own warnings become visible.
+  const realWorker = window.Worker;
+  let probe = null;
+  try {
+    problems.length = 0;
+    window.Worker = function () { throw new Error("no worker"); };
+    probe = pdfjsLib.getDocument({ ...documentOptions(), verbosity: 1 });
+    const doc = await Promise.race([probe.promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 15000))]);
+    const page = await doc.getPage(1);
+    const viewport = page.getViewport({ scale: 0.5 });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    await Promise.race([page.render({ canvas, viewport }).promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 15000))]);
+    const px = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let dark = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i] < 200) dark++;
+    out.push(`no-worker render dark px ${dark}`);
+  } catch (e) {
+    out.push(`no-worker ${e?.name}: ${String(e?.message || e).slice(0, 100)}`);
+  } finally {
+    window.Worker = realWorker;
+    try { probe?.destroy(); } catch (e) {}
   }
   try {
     const c = document.createElement("canvas").getContext("2d");
